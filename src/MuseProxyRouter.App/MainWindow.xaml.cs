@@ -8,9 +8,11 @@ using RoutingConfigurationException = MuseProxyRouter.Core.RoutingConfigurationE
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using System.Net.NetworkInformation;
@@ -79,10 +81,25 @@ public partial class MainWindow : Window
     private DateTimeOffset? lastChecked;
     private bool? lastCheckPassed;
     public MainWindow() : this(StartupConfigPath(), false) { }
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != IntPtr.Zero)
+        {
+            int useDark = 1;
+            if (DwmSetWindowAttribute(hwnd, 20, ref useDark, sizeof(int)) != 0)
+                DwmSetWindowAttribute(hwnd, 19, ref useDark, sizeof(int));
+        }
+    }
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
     public static string StartupConfigPath()
     {
-        var own = System.IO.Path.Combine(AppContext.BaseDirectory, "Configuration", "config.json");
-        return own;
+        return System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MuseProxyRouter",
+            "config.json");
     }
     // UI test host always supplies an isolated config and cannot start WinDivert.
     public MainWindow(string configPath, bool previewOnly)
@@ -206,7 +223,6 @@ public partial class MainWindow : Window
         RoutingButton.Content = session is null ? "Start Routing" : router?.State == DataplaneState.FAULTED ? "清理故障资源" : "Stop Routing";
         RoutingButton.IsEnabled = !busy && !previewOnly; TestButton.IsEnabled = !busy && router?.Running == true;
         Applications.IsEnabled = !busy;
-        CaptureScopeText.Text = "IPv4 TCP + UDP · UDP/QUIC via SOCKS5 · IPv6 / DNS policy not integrated · STRICT";
     }
     private void ObserveChange(string name)
     {
@@ -237,9 +253,8 @@ public partial class MainWindow : Window
         if(checkingGateways || previewOnly)return;
         var owner=session;
         if(owner?.CoreState!=MuseProxyRouter.Core.CoreState.LocalReady){ExitsStopped();return;}
-        checkingGateways=true;GatewayCheckButton.IsEnabled=false;
+        checkingGateways=true;
         using var check=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);exitCheck=check;
-        GatewayCheckButton.Content="检测中…";
         async Task Probe(GatewayLine line)
         {
             (string? IPv4,string Detail) result;
@@ -252,7 +267,7 @@ public partial class MainWindow : Window
         }
         try { await Task.WhenAll((owner.ActiveGateways?.Lines.Select(l=>l.Entry.Line) ?? []).Select(Probe)); }
         catch(OperationCanceledException) { }
-        finally {exitCheck=null;checkingGateways=false;GatewayCheckButton.IsEnabled=true;GatewayCheckButton.Content="刷新公网 IPv4";}
+        finally {exitCheck=null;checkingGateways=false;}
     }
     private async void GatewayCheck_Click(object sender,RoutedEventArgs e) => await CheckGatewaysAsync();
     private async void Test_Click(object sender, RoutedEventArgs e) => await Operation(TestConnectionAsync);
