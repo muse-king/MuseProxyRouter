@@ -1,0 +1,73 @@
+MUSE_PROXY_ROUTER_V2_PHASE1B_READINESS
+STATUS: PARTIAL
+BUILD: PASS — Release 0警告/0错误，独立 artifacts/phase1b-development-20261014，未覆盖现有运行版。
+TESTS: PASS — 139/139 本轮实际执行；其中新增22项；Windows独立任务、60秒计时、主程序崩溃使用真实进程但恢复资源是模拟资源。
+REAL_RECOVERY_BACKEND: PARTIAL — 真实入口、Windows后端调用、进程归属清理与最终基线核验已实现并接通；真实网络撤销未执行。
+RESOURCE_OWNERSHIP: PARTIAL — 原子持久化创建前基线/待创建标记/创建后GUID、接口索引、名称、PnP、路由及DNS状态；接入Xray和sing-box实际启动路径；仅离线fixture完成创建/恢复覆盖，真实TUN创建尚未验证。
+PERMISSION_GATE: PARTIAL — 正常本地执行和任务计划程序只读执行通过；实际令牌 Administrator=false，真实网络恢复入口拒绝，0x80070005；没有自行提权。
+INDEPENDENT_WATCHDOG: PASS — 独立Windows任务与进程实际运行；主程序退出后仍独立恢复模拟资源；真实网络模式未启动。
+TIMEOUT_ROLLBACK: PASS — 最终构建实际等待60秒，60000毫秒阈值触发，日志ElapsedMs=60107；模拟回滚PASS。
+WINDOWS_SECURITY: PASS — 本次正常执行未遇相关3077/3033；SAC状态1；未更改安全策略。该结论不等于已验证管理员模式或真实TUN/驱动执行。
+NETWORK_UNCHANGED: PASS — 路由/DNS/适配器/系统代理前后无差异；原有进程全部保留；恢复任务/测试进程零残留。
+REAL_TUN: NOT_TESTED
+BLOCKERS: 当前恢复任务非管理员，实际撤销权限未取得/未验证；真实适配器创建、路由撤销、PnP清理和最终恢复未验证。无法据此直接允许Phase1B。
+OWNER_NEXT_ACTION: 单独授权一次管理员令牌下的只读恢复资格验证（仅正常启动/任务注册/读取资源，不开TUN、不写网络）。通过后再评估60秒受控TUN授权。
+
+一、实现与边界
+1. 独立恢复EXE增加 --qualify-readonly、--watch-owned 与 --recover-owned。
+2. 真实入口要求显式 --network-authorized、持久化请求OwnerAuthorized=true以及实际管理员令牌。缺失时报告BLOCKED，不发出网络命令、不自动UAC提权。
+3. 默认ScheduledRecoveryGuard仍为模拟模式；现有InspectCurrentWindows仍不授予OwnerNetworkAuthorized/ExecutionQualified/RecoveryPrivilegeVerified/BackendQualified。没有自动打开真实分流。
+4. 未来已授权的live任务须由已经具备管理员令牌的管理程序注册。任务本身回执再次核验实际权限，启动保护未就绪不得启动TUN。本轮只注册非管理员模拟/只读任务，已全部清理。
+5. 独立恢复先验证资源/进程身份，随后只停止记录的自有Xray/sing-box；不会按进程名称批量结束已有代理。PID、UTC启动时间、EXE绝对路径、SHA256、父PID必须一致。进程身份冲突报告BLOCKED。
+6. 网络恢复只处理本次新建的MuseV2-运行ID适配器及其精确路由；GUID/接口索引/名称/PnP/路由前缀/下一跳/Metric须匹配，恢复后重新读取实际状态。未知资源、外部接口变化、观察后修改一律阻止撤销。
+7. 当前生成配置未设置系统DNS，也不计划修改现有接口DNS。新TUN的DNS配置记录在观察清单中，并随自有适配器撤销；不重置任何已有接口DNS。既有WindowsRecoveryPlan保留精确DNS撤销后端，但本次live入口故意不授权修改已有接口。未来若配置改为修改已有接口DNS，需要另行扩展创建证据及专项验证。
+8. CreationPending检查点用于主程序在创建后尚未记录完整身份时退出：独立组件以已保存基线和独一运行ID重新观察。不能证明身份时BLOCKED，不假报恢复成功。
+9. 恢复逐项实际核验，已完成步骤不重复修改；中断/部分失败后可对同一请求续跑。命令返回0不能代替最终基线一致。
+10. 真实恢复任务不设置90秒强制终止，以免中途杀死恢复过程；测试触发窗口仍最大60秒，恢复可能超过60秒，不承诺绝对零断线或60秒内全部恢复。
+11. 发现并修复无IPv4路由隐藏网卡的查询错误：只读采集改为全局读取后精确筛选，正常空集合不再被当作命令失败。权限/其他查询异常仍为BLOCKED。
+12. 发现并修复恢复绑定异常的状态遗漏：保护已注册但绑定失败时保留保护并显示RecoveryRequired。
+
+二、修改清单
+新增 src/MuseProxyRouterV2.Core/OwnedWindowsSession.cs — 创建侧原子检查点、归属计划、回滚引擎、自有进程身份校验。
+新增 src/MuseProxyRouterV2.Core/OwnedRecoveryWorker.cs — 独立真实恢复入口、看门狗、进程清理和恢复核验。
+新增 tests/MuseProxyRouterV2.Tests/Phase1BTests.cs — 21项归属/恢复/权限测试。
+修改 WindowsRecoveryBackend.cs — 真实只读观察器、准确空集合处理、撤销前身份和Metric再校验。
+修改 ScheduledRecoveryGuard.cs — 默认模拟，未来显式授权live任务与检查点接线。
+修改 SafetyLifecycle.cs / IntegratedSafetySession.cs / IntegratedSession.cs — 恢复保护、创建记录与现有生命周期连接。
+修改 SingBoxProvider.cs / XrayIntegration.cs — 记录实际自有子进程及sing-box创建侧观察。
+修改 RecoveryTaskCleanup.cs — 精确自有live/simulation任务清理。
+修改 src/MuseProxyRouterV2.Recovery/Program.cs — CLI入口与只读资格收据。
+修改 tests/MuseProxyRouterV2.Tests/Program.cs / FinalSafetyTests.cs — 新测试、60秒真实定时器及绑定异常回归。
+
+三、构建与证据
+构建命令：dotnet build MuseProxyRouterV2.sln -c Release --artifacts-path artifacts/phase1b-development-20261014 --no-restore --nologo
+候选产物：artifacts/phase1b-development-20261014/bin/<项目>/release/
+artifacts/phase1b-build.txt — 最终构建。
+artifacts/phase1b-tests.json — 139/139。
+artifacts/phase1b-permission-qualified.json — 最终恢复EXE正常原生执行、68项只读资源、实际Administrator=false。
+artifacts/phase1b-task-permission.json / phase1b-task-cleanup.json — Windows任务实际只读执行及任务删除。
+artifacts/phase1b-denied-result.json — 未授权入口实际拒绝，UnauthorizedAccessException/0x80070005，没有网络修改。
+artifacts/phase1b-timeout60-qualified.json及其prepared引用的收据 — 60秒真实独立定时器，SIMULATION_ONLY，60107ms。
+artifacts/phase1b-crash-qualified.json — 管理进程23308强制退出，独立恢复43280触发OwnedProcessExited，模拟PASS，自有任务删除。
+artifacts/phase1b-security.json — SAC状态1、无相关新CI阻断。
+artifacts/phase1b-network-verification.json — Changes=[]、MissingPreexistingProcesses=[]、ResidualTasks=[]、ResidualTestProcesses=[]。
+artifacts/phase1b-sha256.json — 源码及最终构建SHA256。
+备份：artifacts/phase1b-backup-20261014-012320，src/tests修改前副本。
+保留初次只读采集失败证据phase1b-permission-before-fix.json，不以重试隐藏问题。
+
+四、人工恢复说明（未来已授权后使用；本轮不要执行真实恢复）
+1. 先在本地保存候选目录、运行ID及独立guard的request/owned/receipt路径，不依赖聊天获取路径。
+2. 如需只读检查资格，可在候选目录运行恢复EXE：--qualify-readonly <报告绝对路径>。此命令不改变网络，实际管理员资格单独记录。
+3. 未来真实运行失败时，使用同一请求和原receipt路径：MuseProxyRouterV2.Recovery.exe --recover-owned "<guard/request-运行ID.json>" "<guard/receipt-运行ID.json>" --network-authorized。
+4. 该命令要求事先已授权且具有管理员令牌；不会自行提权。不得手写伪造请求或直接套用模拟清单。
+5. 对同一请求可重复执行，成功依赖实际状态一致；状态BLOCKED时停止自动处理，查看events和progress日志、资源身份冲突及残留，不能全局重置Windows网络。
+6. 不结束现有v2rayN/Xray，不删未知适配器、不执行全局Reset-Net/Flush/重置DNS。
+7. 主程序/核心已退出并不等于网络已恢复；必须有独立收据PASS和实际基线差异为空。
+
+五、下一轮最小授权清单
+当前唯一下一步：允许受信任本地UAC界面取得管理员令牌，仅进行独立恢复程序/任务的只读资格核验。没有这一授权，本轮保持非管理员，真实门禁BLOCKED。
+再下一轮真实TUN需另行授权：候选自有TUN及其精确IPv4路由的创建/撤销、仅测试进程、60秒窗口、独立超时回滚、只清理自有PnP实例；禁止驱动安装、旧代理修改和全局DNS变更。必须先确认既有TUN组件满足不安装驱动的限制，否则停止。
+首次真实适配器创建、驱动/核心执行资格、断线窗口和真实撤销仍为NOT_TESTED；不能预先保证绝对零断线。
+
+最终结论
+Phase1B范围内的候选代码接线已完成，离线逻辑与非侵入式原生执行均有本轮证据；实际权限和真实网络恢复资格尚未完成，因此不能直接开始受控TUN。生产网络、正式程序及现有代理链未改变，本轮结束后停止。

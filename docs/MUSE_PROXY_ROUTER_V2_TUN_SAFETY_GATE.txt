@@ -1,0 +1,81 @@
+MUSE_PROXY_ROUTER_V2_TUN_SAFETY_GATE
+STATUS: BLOCKED for real TUN testing; preparation candidate PARTIAL
+BUILD: PASS; independent Release build, 0 warnings/0 errors
+TESTS: PASS; this run 79/79 unit/mock/native-process-lifetime tests; scheduled watchdog simulations 2/2 PASS
+INDEPENDENT_RECOVERY: PARTIAL; independent native recovery component implemented and launched by Windows Task Scheduler; real Windows network mutation backend intentionally unavailable
+WATCHDOG: PASS for independent simulation execution; parent PID3192, different from registrar PID62472 and V2; no cloud/network dependency
+TIMEOUT_ROLLBACK: PASS in simulation; 5-second native timeout test; accepted windows restricted to1..60seconds; real network rollback NOT_TESTED
+NETWORK_SNAPSHOT: PASS; actual read-only routes/DNS/adapters/system-proxy snapshot captured
+DIFF_VERIFICATION: PASS; native recovery component compared real before/after snapshots, no differences
+CRASH_RECOVERY: PARTIAL; observed native test process termination triggers simulation rollback; V2/sing-box/Xray fault scenarios modeled; real TUN crash recovery NOT_TESTED
+WINDOWS_SECURITY: PASS for native recovery EXE through Task Scheduler and candidate tests/dependencies; no relevant new3077/3033 events observed; SAC=1; no bypass or elevation
+CURRENT_NETWORK: PASS; no route/DNS/proxy/adapter differences, no residual simulation tasks, no TUN or production-service changes
+REAL_TUN: NOT_TESTED
+ROLLBACK_CONFIDENCE: PARTIAL; idempotent ledger algorithm and conflict/partial-failure retries validated, live route/DNS/TUN restoration not implemented/qualified
+BLOCKERS: No authorized and verified real-network rollback backend; snapshot lacks DNS automatic/static mode needed for exact live DNS restoration; actual TUN GUID ownership/driver/interface cleanup not qualified; watchdog currently least-privilege interactive-user simulation only, not an elevated/reboot-surviving live recovery guarantee. Therefore do not enter real TUN test.
+OWNER_NEXT_ACTION: Continue narrowly scoped live rollback backend/ownership-ledger preparation and offline review before requesting any TUN enable authorization. Current candidate must not be used for real TUN switching.
+
+完成的工程工作
+1. 在既有V2解决方案新增独立恢复组件src/MuseProxyRouterV2.Recovery。它是V2内部组件，不是重新创建Router项目。标准.NET8原生apphost；无需V2主进程、Codex或网络。当前只提供--simulate和--diff，所有--live/真实切换请求都拒绝。
+2. Core/NetworkRecovery.cs：网络资源快照、变更清单、基线指纹、全量预检、逆序逐项回滚和幂等检查。仅已确认归属、基线一致且当前值仍等于测试after值的资源才可撤销。共享资源变更、未知归属、重复清单/基线、超过60秒的窗口均阻断；不全量覆盖原网络。
+3. Core/NetworkSnapshot.cs与docs/CaptureNetworkSnapshot.ps1：只读采集真实路由/DNS/网卡/系统代理并做资源级差异比较，不从接口名称猜测TUN所有权。
+4. docs/TestSimulationWatchdog.ps1：临时注册当前用户、低权限的Windows任务，动作只能是独立恢复EXE的--simulate；实际Run并等待RunId匹配的ready收据，不接受旧收据；两个模拟完成后Stop/Delete自己的唯一任务。没有修改已有任务、开机启动项或安全策略。
+5. tests/TunSafetyTests.cs：8种故障的模拟资源恢复、重复回滚、第三方冲突、归属不明、基线不符、部分失败重试、只读后端禁止真实修改、不触碰原资源。
+6. RecoveryEvidence有限容量脱敏日志复用；独立进程记录启动ready、触发原因、结果和错误。日志无凭据、通信正文或原始异常Message。
+
+真实独立计时器证据
+最终Timeout任务：Registered=true、Ready=true、RunIdMatched=true；RecoveryPID66204、Parent3192、Registrar62472；Trigger=Timeout、Rollback=PASS、FinalResourceCount=0、TaskDeleted=true。
+最终ProcessExit任务：RecoveryPID9864、Parent3192；仅终止本脚本创建的等待fixture进程；Trigger=OwnedProcessExited、Rollback=PASS、FinalResourceCount=0、TaskDeleted=true。
+这是Windows任务服务启动的真实独立进程，不依靠V2 finally、Job Object或Codex继续运行。它回滚的是模拟资源，不是宿主机路由。
+本轮没有强制结束现有V2、ChatGPT、Codex、v2rayN或Xray。进程身份仅按PID+启动时间观察，未知身份触发保守告警，不误杀任何进程；未来真实子进程归属还须核验EXE哈希、启动时间和实例清单。
+
+当前不能声称完成的部分
+ReadOnlyResourceStore拒绝所有真实Undo；不是已实现的真实Windows恢复器。没有提供可开启TUN的按钮、脚本或live开关。
+真实DNS恢复必须记录静态/自动模式及来源，不能仅复制解析出的ServerAddresses。
+真实TUN资源必须以创建前后GUID、接口索引、具体路由、策略存储和原始值证明归属，不能用MuseV2Candidate名字或PID猜测。
+任务计划模拟是当前用户交互令牌：没有验证用户注销、机器重启、断电、任务服务停止或管理员恢复权限。在安全门禁前这些仍是阻断，不保证绝对零断线。
+真实恢复调用必须有独立超时和后置核验；目前同步模拟Undo没有提供活网络调用的有界执行保证。
+因此计时器PASS并不使真实TUN门禁PASS，也不应仅授权TUN后直接运行当前候选。
+
+真实TUN测试计划（只写，未执行）
+前置：独立联网兜底可用；当前聊天不依赖将被切换的路径；20808候选Xray正常；sing-box/Wintun与恢复EXE身份哈希和Windows执行资格通过；DNS自动/静态模式及路由、接口、系统代理完整基线；已验证的live恢复后端；管理员恢复权限合法；资源GUID和归属日志可离线读取；不得依赖云端/模型才能回滚。
+单独授权项：必要的管理员权限、一个V2专属临时TUN接口、精确路由变更、必要驱动加载（如要求安装则另行停止申请）；如果不能保证DNS/防火墙不被隐式修改，停止测试，不额外授权默认全局改动。
+恢复器先行：通过任务计划启动live恢复器（该模式尚不存在）；设置60秒上限，核验任务状态、运行PID、当前运行实例ready收据、身份哈希和回滚预检；任何一项失败，禁止启动TUN。登记测试清单必须原子提交，不得靠最后才保存。
+0–10秒：在既定授权范围仅启动一份候选TUN；记录新增资源及原值；检查核心递归排除、localhost/VM内网排除。未知变更立即触发回滚。
+10–25秒：用独立测试客户端PROXY和未匹配对照DIRECT；取得PID、本地五元组、20808、自有Xray到134和TLS验证后的出口，不用规则命中代替实际证据。
+25–40秒：独立验证TCP、UDP、QUIC/HTTP3；使用无凭据请求，不重启或操作现有聊天进程。UDP端点不等于QUIC；HTTP/3需协议证据。任何超时/安全拦截/组件退出立即离线回滚。
+40–50秒：停止自有TUN并核验仅测试资源撤销；再停止自有Xray；不重启生产代理。
+50–60秒：与基线做差异核验；未完成即由独立计时器执行已批准的精确回滚；只有恢复与差异核验成功才允许撤销恢复任务。
+若共享资源发生外部变化：停止自动修改冲突资源，持久化具体键、原值/测试值/当前指纹；不能全量覆盖DNS/路由，也不能自动退出后宣称恢复成功。
+Windows安全拦截：不开替代加载器、不降低安全设置；如TUN尚未启动则保留现状；若已产生资源则只调用预先通过门禁的独立恢复器。不依赖被拦截的V2完成回滚。
+
+人工恢复说明
+现在没有任何真实TUN变更需要恢复，模拟任务已撤销；不要运行任何全局reset网络命令。
+未来人工恢复器必须是预先获得资格的离线工具，使用本次实例清单逐项撤销明确属于测试的资源并做基线核验；不要kill同名Xray/sing-box进程、清空路由表、重置DNS/防火墙或重启现有代理。
+当前Recovery.exe只能模拟/比较，不能作为真实紧急恢复入口。出现未知共享资源时停止修改、保存证据，不能按名称删除接口。
+
+证据与运行方式
+artifacts/tun-safety-build.txt
+artifacts/tun-safety-tests.json（79/79）
+artifacts/watchdog-scheduler-tests.json（2/2；含manifest、receipt和ready路径）
+artifacts/tun-safety-network-before.json / tun-safety-network-after.json / tun-safety-network-diff.json
+artifacts/tun-safety-security.json（无残留任务、无相关新CI事件、SAC1）
+artifacts/tun-safety-sha256.json
+模拟复测：docs/TestSimulationWatchdog.ps1 -ProjectRoot <V2绝对路径>。只注册/启动/删除自己的模拟任务；不提供网络切换。
+只读采集：docs/CaptureNetworkSnapshot.ps1 -OutputPath <报告路径>。
+只读比较：Recovery.exe --diff <before.json> <after.json> <receipt.json>。
+
+修改记录
+src/MuseProxyRouterV2.Core/NetworkRecovery.cs
+src/MuseProxyRouterV2.Core/NetworkSnapshot.cs
+src/MuseProxyRouterV2.Recovery/MuseProxyRouterV2.Recovery.csproj
+src/MuseProxyRouterV2.Recovery/Program.cs
+MuseProxyRouterV2.sln
+ tests/MuseProxyRouterV2.Tests/TunSafetyTests.cs
+ tests/MuseProxyRouterV2.Tests/Program.cs
+ docs/CaptureNetworkSnapshot.ps1
+ docs/TestSimulationWatchdog.ps1
+
+源码回滚
+备份artifacts/tun-safety-backup-20261013-230428含src、tests、solution。原运行V2和AppData配置未修改。回滚候选源码时按备份恢复本轮既有文件，新增组件先归档，保留测试报告。仅删除/撤销本次已登记模拟任务，不操作其他任务或生产文件。
+本轮没有部署、使用VM/容器、开启TUN、安装驱动或修改安全策略。

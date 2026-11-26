@@ -1,0 +1,32 @@
+MUSE_PROXY_ROUTER_V2_REAL_ROUTING
+STATUS: BLOCKED
+SOURCE: Existing Muse Proxy Router V2; no legacy Router code reused.
+ARCHITECTURE: Proposed external sing-box TUN routing provider; V2 remains rule/controller layer. Feasibility documented, not implemented or enabled.
+EXECUTION_METHOD: Existing V2 native .NET 8 WPF; external provider pending authorization and execution qualification.
+WINDOWS_SECURITY: VerifiedAndReputablePolicyState=1. No policy changes. Unsigned artifacts are not automatically considered blocked or trusted; no alternate execution attempted.
+DEPENDENCIES: Local v2rayN 7.25.6.0 artifact found at D:\小张的工作区\v2rayN-audit-20261013\artifacts\win-x64-wpf\v2rayN.exe. sing-box 1.14.3 artifact exists. No named v2rayN/xray/sing-box/ProxyBridge/Proxifier processes observed. Current 10808 TCP listener absent.
+PROCESS_MATCHING: Existing name matching only; not traffic enforcement.
+REAL_TRAFFIC_TEST: BLOCKED; proxy listener absent and transparent capture not authorized.
+DIRECT_TRAFFIC_TEST: BLOCKED; no routing provider experiment run.
+TCP: BLOCKED
+UDP: BLOCKED
+QUIC: BLOCKED
+CHROME: BLOCKED; no traffic changes or test requests.
+CHATGPT: BLOCKED; no traffic changes or test requests.
+CODEX: BLOCKED; no traffic changes or test requests.
+DOT: BLOCKED; executor/cloud paths not tested.
+ROLLBACK: PASS; audit only, no network/runtime changes to revert. Remove only generated assessment/evidence files if unwanted.
+BLOCKERS: No listener at 127.0.0.1:10808 during this run; no already active authorized capture provider; TUN/admin/network modifications require separate approval. Current installed TUN implementation/version and Windows acceptance remain unqualified.
+DEPLOYMENT: BLOCKED; not performed.
+OWNER_NEXT_ACTION: Authorize a narrowly scoped TUN experiment only inside an existing isolated Windows test VM, with trusted components, matching a test client to SOCKS5 127.0.0.1:10808 and unmatched clients DIRECT; no host production TUN or configuration changes.
+
+Technical evaluation:
+A. ProxyBridge local source uses WinDivert and its own forwarding; not a ready running trusted provider and requires capture/driver qualification. Not started.
+B. Preferred next qualification: maintained sing-box TUN provider supporting Windows process_name/process_path. It needs a virtual interface/routing and appropriate Windows privileges. V2 alone cannot enforce those routes. New TCP/UDP flows are testable; existing connections are not guaranteed to migrate safely. Explicit private/loopback exclusions and provider upstream recursion exclusions required. Configuration must be qualified against the actual chosen version.
+C. Application proxy flags or environment settings only affect cooperating newly launched applications. They cannot guarantee existing ChatGPT/Codex/Chrome helper and UDP/QUIC coverage. A curl --proxy test would establish only explicit proxy use, not process routing; therefore not substituted for the stage-2 gate.
+No stage-3 UI or routing integration code was written.
+
+Sources:
+https://sing-box.sagernet.org/configuration/route/rule/
+https://sing-box.sagernet.org/configuration/inbound/tun/
+https://github.com/2dust/v2rayN/wiki/Description-of-some-ui

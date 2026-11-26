@@ -1,0 +1,41 @@
+MUSE PROXY ROUTER V2 — MINIMAL DUAL-LINE ROUTING
+
+Implementation
+- Add Line=Legacy/A/B to process rules and a small existing-grid selector. Omitted Line retains old behavior. DIRECT and explicit A/B together are rejected. Legacy rules retain existing failure policy; explicit A/B always use STRICT_PROXY.
+- Save the line in each immutable FlowRoute and carry it into relay creation. Rule edits affect subsequent decisions, not established flows. Unverified strict path identity is rejected.
+- Reuse HTTP CONNECT to Xray: Legacy uses existing global endpoint; A uses loopback20818; B uses loopback20819. Xray routes line-a to Gateway01 and line-b to Gateway02. No new proxy protocol implementation.
+- Optional GatewayBSecretsPath in xray-runtime.json enables dual runtime. Both credentials are DPAPI CurrentUser bound to their specific endpoint; mismatched credentials are refused. No credential appears in source, logs or this document.
+- Dual runtime keeps20808 mapped to Gateway01 for compatibility. All three ports are checked before startup; existing listeners are never stopped. Unmatched Xray routes hit blackhole; no direct or cross-line fallback.
+- Existing capture permission/recovery/driver qualification remains mandatory. No live capture gate was removed or newly granted.
+
+Verification on 2026-10-16
+Release build: PASS, zero errors/warnings.
+Full regression:301/301 PASS (14 added dual-line checks).
+WPF isolated UI: normal EXE startup PASS; Legacy/A/B choices and A/B save/reload PASS; no driver/capture/real routing opened.
+Actual new RuleEngine -> ConnectTunnel -> generated dual Xray -> Gateway HTTPS: five scenarios PASS. A exit207.174.5.39, B exit23.165.184.155. A unavailable, B unavailable, A wrong password, B wrong password each reject only failed line; other line remains successful. Temporary fault affects only isolated Xray config, not either Gateway or Veee.
+The live test selects fixture process names through the real rule engine; it does not establish actual OS PID capture. Kernel WinDivert A/B transparent acceptance is PENDING, not PASS.
+The test initially used raw HTTP reading to EOF, which encountered an HTTP-stage IOException; using standard HttpClient response framing corrected the test. No production transport workaround was applied.
+
+Current network preserved
+Router20100 and Xray22864 retain exact startup identities. Active adjacent Router config hash unchanged. Only original Xray remains; temporary20818/20819 released. No app restart, policy change, Gateway change, global proxy edit, driver load or WSL. ChatGPT and Codex routing remains untouched.
+The prior missing-credential regression assumed20808 free; it now accepts the intended IOException from either occupied-port or missing-file refusal and still verifies that no owned core was created. This does not permit a failed startup to pass as running.
+
+SAC and release plan
+SAC VerifiedAndReputablePolicyState=1. This exact unsigned test build and isolated WPF EXE ran through normal launch; no matching3077/3033 event found. This is observed acceptance of these artifacts, not a guarantee for future hashes or elevated capture. Original trusted Router EXE remains untouched.
+For a release that Windows blocks: stop; do not rename, alter trusted binaries, load blocked code through another host, install a self-signed trust workaround, or change SAC/WDAC. Use a supported trusted-provider code-signing certificate (supported RSA) for new application/recovery executables and custom managed DLLs, preserve original signed native dependencies, verify hashes/signatures, and repeat normal policy validation. Microsoft reference:
+https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/code-signing-for-smart-app-control
+Do not present signing as proof of driver privileges or transparent routing acceptance.
+
+Next controlled qualification / rollback
+No automatic replacement is authorized. Before any capture trial, preserve current application path, hash, rules and independent recovery channel; approve a noncritical exact-path test process only. Do not run overlapping capture queues over active ChatGPT/Codex traffic. Test A and B separately plus fault rejection before proposing any app switch. Existing capture qualification requires verified recovery and admin authorization; it remains unchanged.
+Do not feed new Line fields to the old Router: its legacy parser can ignore unknown fields and thereby lose selection. Keep this development config separate. Do not overwrite current Xray20808 or current Router config. For this development run no rollback action is necessary: all temporary components stopped, current chain preserved.
+Do not claim UDP/QUIC/IPv6 whole-application Fail Closed; this feature is IPv4 TCP only.
+
+Evidence (ignored local artifacts)
+artifacts/regression-final.json
+artifacts/ui-final.json
+artifacts/dual-live.json
+artifacts/network-preserved.json
+artifacts/code-integrity.json
+
+Status: PARTIAL — implementation/build/isolated socket+public transport checks PASS; actual PID-aware dual-line kernel capture and approved production replacement remain pending.

@@ -1,0 +1,84 @@
+MUSE_PROXY_ROUTER_V2_FINAL_SAFETY_GATE
+STATUS: PARTIAL; live TUN gate BLOCKED
+BUILD: PASS; independent Release,0 warnings/0 errors
+TESTS: PASS;117/117 this-run unit/mock/native-lifetime tests; separate native prepared lifecycle and independent owner-crash simulation PASS; native WPF fixture PASS
+RECOVERY_INTEGRATION: PARTIAL; real Task Scheduler adapter connected to V2 unified lifecycle, checkpoints/start/recovery/cleanup exercised end-to-end with simulation executor; live privileged recovery mode is not activated
+PERMISSION_GATE: PASS for refusal gates; owner authorization/admin/component/recovery privilege/backend/mode checks block unsafe start; native sing-box TUN entry additionally rejects missing/expired/dead recovery lease. Actual privileged recovery qualification NOT_TESTED.
+RESOURCE_OWNERSHIP: PARTIAL; durable intent/observed resource ledger, stable claims and artifact process/config/task records connected; real TUN creation observation/write permissions not natively tested
+WATCHDOG: PASS for independent native simulation worker through Task Scheduler; manager PID/start-time detection and<=60seconds timeout; no cloud dependency
+CRASH_RECOVERY: PASS for native test-owner forced exit -> independent simulation rollback -> worker autonomously deletes own task; live network recovery after crash NOT_TESTED
+ROLLBACK: PASS for simulated idempotence/partial-failure/resume/result gate/task cleanup; actual route/DNS/TUN writes NOT_TESTED
+WINDOWS_SECURITY: PASS for this run's normal native binaries/dependencies/task execution; no new relevant3077/3033 records; SAC=1 unchanged; no elevation/bypass
+NETWORK_UNCHANGED: PASS; actual route/DNS/adapter/proxy diff empty; no residual tasks/core processes; no existing proxy or application manipulated
+REAL_TUN: NOT_TESTED
+REAL_PROCESS_ROUTING: NOT_TESTED
+BLOCKERS: Recovery executable/Task Scheduler adapter still support simulation privilege only, not authorized live rollback. Actual resource-creation side capture and mutation ledger/feed are not qualified. Therefore currently cannot certify live TUN startup readiness, even if caller supplies approval booleans.
+OWNER_NEXT_ACTION: Complete explicitly authorized-live recovery mode/creation-observation linkage and offline permission review before requesting a short real TUN experiment. Do not enable TUN using this candidate.
+
+本轮完成的接线
+1. SafetyLifecycle.cs：统一PreparedRoutingLifecycle流程：预检 -> durable manifest/checkpoint ->独立task Arm -> PID/start-time/EXE/hash/mode/权限就绪核验 -> session.Start -> session.Stop -> wait independently verified rollback -> remove own task。启动失败保留独立恢复，不提前解除保护；回滚失败保持RecoveryRequired并禁止重复开始。
+2. IntegratedSafetySession.cs：接到现有IntegratedSession/Xray/sing-box，并通过V2SafetyFactory创建真正的生产适配路径；不是另建Router。当前Native Scheduler只给SIMULATION_ONLY证明，因此此真实路径会被阻断，无法将模拟ready误用为真实权限。
+3. ScheduledRecoveryGuard.cs：V2 Core内真正注册/启动独立Windows任务，不再只有外部演示脚本；普通当前用户交互令牌，RunLevel0，不触发UAC。固定唯一任务名、CREATE而非UPDATE、拒绝旧收据；核心SHA-256校验；验证实际worker PID/start-time/EXE；实际记录配置路径/摘要、任务归属和worker身份。登记失败只清理自己已成功登记的任务，不删除未登记的共享对象。
+4. RecoveryTaskCleanup.cs /独立Recovery Program：观察管理进程PID+start-time或超时；复核manifest摘要、读journal并执行回滚；成功后独立删除自己的精确任务（路径/参数/RunId匹配），不依赖主程序、Codex或网络。
+5. OwnedResourceLedger：变更前Intent持久化，变更后Observed带RunId/key/GUID/index/PnP claim；存在未识别Intent就不允许输出完整清单。重复/外来资源拒绝；Config/Process/Task身份单独记录，未知资源不强行处理。调用NetworkRollback与恢复后端接口，不根据日志阶段假定已恢复。
+6. sing-box底层Start再次检查恢复租约：真实模式/权限/未过期/worker存活及启动时间/当前管理员令牌。没有资格的TUN JSON在创建核心/加载TUN前拒绝，原始API调用也不能绕过新流程。
+7. TUN配置名与恢复实例绑定MuseV2-RunId，避免固定MuseV2Candidate与撤销后端名字规则不一致；未绑定实例仍可离线生成示例，但不能真实启动。
+8. 原WPF加入只读安全预检，显示实际管理员令牌与未验证资格，不注册任务、不修改网络、不把端口/规则命中显示为真实分流。
+
+实际测试证据
+117项：权限不足/owner未授权/执行资格缺失/恢复登记失败/模拟权限不能授权真实模式/启动失败保留保护/核验失败保留告警/原生TUN入口无lease拒绝/基线与观察值关联/未知归属/配置完整性/重复回滚与中断续跑等。
+旧哈希测试曾被新增TUN权限门禁提前拒绝：保留115/116结果，改用无TUN的{}配置让测试只检查哈希门禁；新增单独测试覆盖TUN授权，不删除失败测试。最终117/117实际执行通过。
+完整原生流程：独立任务Ready=true，模拟session Starts1、Stops1；Rollback PASS，StatusRecovered、TaskRemoved=true、NetworkMutation=false。
+独立崩溃流程：测试管理进程PID16992强制退出，恢复worker22020仍运行；TriggerOwnedProcessExited、RollbackPASS、IndependentTaskRemoved=true、独立cleanup收据存在。读取已经被独立worker删除的task时测试观察脚本最初产生80070002，已改为枚举核验任务不存在并保留旧观察结果。这不是恢复worker故障。
+原生恢复component与WPF正常启动，CodeIntegrity相关新增事件为空。当前普通任务资格不等于管理员恢复资格，也不等于驱动/网络写入资格。
+所有模拟网络资源标记fixture-only，没有Windows路由/接口/DNS真正创建或撤销。未测试UDP/QUIC、ChatGPT/Codex/DOT的真实进程分流。
+
+源码修改
+src/MuseProxyRouterV2.Core/SafetyLifecycle.cs（新增统一安全流程/资源日志）
+src/MuseProxyRouterV2.Core/ScheduledRecoveryGuard.cs（新增独立任务适配器）
+src/MuseProxyRouterV2.Core/IntegratedSafetySession.cs（新增V2现有执行层接线/只读权限探测）
+src/MuseProxyRouterV2.Core/RecoveryTaskCleanup.cs（新增独立任务完成清理）
+src/MuseProxyRouterV2.Core/SingBoxProvider.cs（底层lease拒绝、实例及config/process归属记录）
+src/MuseProxyRouterV2.Core/RoutingExecution.cs（实例TUN名）
+src/MuseProxyRouterV2.Recovery/Program.cs（权限/启动身份ready、完成任务自清理）
+src/MuseProxyRouterV2.App/MainWindow.xaml / .xaml.cs（只读安全预检）
+tests/MuseProxyRouterV2.Tests/FinalSafetyTests.cs（新增模拟/原生生命周期测试）
+tests/MuseProxyRouterV2.Tests/Program.cs（接线）
+tests/MuseProxyRouterV2.Tests/RoutingTests.cs（分离哈希与TUN权限fixture）
+没有更改原版Router、其他项目、当前AppData配置、桌面快捷方式或开机启动。
+
+尚未通过的真实门禁
+实际Recovery的Mode固定SIMULATION_ONLY，NetworkWriteCapability=false。Native guard也明确RecoveryPrivilegeVerified=false，所以即使人为传入所有true输入也不能启动真实路径。
+资源变化观察API/manifest是已接通的接口，当前实际演示使用模拟资源；真实sing-box隐式创建路由/适配器/DNS时的创建侧观测、持久写入及崩溃中间状态取证仍需接线/验证。已有Windows后端默认禁止写，当前worker没有live入口，不能把它说成完整独立网络自救器。
+路由/DNS/PnP命令源码已存在，但本轮没有运行，不能认为普通执行/Task Scheduler ready足以证明这些操作的权限。
+worker自清理验证只针对成功完成的模拟任务。失败结果保持RecoveryRequired，live模式的残留处理、任务服务/注销/重启/电源故障没有验证。
+真实模式必须有明确许可、实际特权worker、固定digest/身份、资源变化日记与有界恢复；不只是增加一个批准布尔值。当前禁止进入真实TUN。
+
+自动恢复说明
+本轮采用Windows任务服务作为独立启动者；worker不继承V2的Job Object，也不需要Codex继续运行。V2仍用Job Object处理子进程，独立worker处理模拟网络恢复；两者没有被当成等价保障。
+成功：worker回滚/后置核验、持久结果，然后检查自身任务执行路径/参数/RunId并删除任务。主程序存活时再次清理幂等。
+失败：保持完整journal/error，拒绝恢复成功状态；不全量resetWindows，不无限重启，不按进程名杀proxy，不盲目删除未知资源。
+
+人工恢复与源码回滚
+当前没有真实网络改动需要人工恢复，模拟任务与候选进程均已结束，当前旧V2 PID15576保持运行。不要执行netsh reset、清空路由表、重置DNS或kill同名核心。
+证据可在离线查看；检查RunId、manifest摘要、owner task路径/参数、resource claim及journal。当前--simulate/--diff/--inspect-windows仍不是实际紧急网络恢复命令。
+未来人工live恢复必须用经授权并验证的独立恢复器，先停精确自有分流，再只撤销清单资源，读取实际状态与before一致才报告成功；冲突保存证据并停止，不能覆盖其他软件配置。
+源码备份artifacts/final-safety-backup-20261014-001023包含src/tests/docs；回滚候选源码按备份恢复已有文件，新增文件归档，保留报告和有效用户配置。未部署，不需要切换生产网络。
+
+下一轮真实测试最小授权清单（目前仅供审阅，不表示可立即执行）
+前置必须先完成并审核live worker和资源观测接线；后台能力仍不满足时不申请/不开始TUN。
+需要明确授权：恢复任务合法管理员令牌、独立已核验worker/核心EXE；一个V2专属临时TUN接口和精确路由变更；只对本次资源的回滚权限。若需安装新驱动则暂停另行授权，不隐式包含驱动安装、全局DNS、防火墙或系统代理变更。
+先有独立联网兜底、完整模式/资源基线、恢复程序readiness和<=60秒计时，再仅用独立测试进程验证PROXY/DIRECT与TCP/UDP/QUIC；不得为了测试重启当前聊天。不能承诺绝对零断线。
+测试必须在60秒内停止并核验恢复；独立回滚结果未通过不解除保护，不依赖云端或模型执行紧急处理。无授权不运行。
+
+证据
+artifacts/final-safety-build.txt
+artifacts/final-safety-tests.json（117/117）
+artifacts/final-safety-tests-before-fixture-fix.json
+artifacts/final-safety-native.json（完整统一模拟生命周期）
+artifacts/final-safety-independent-crash.json及prepared/worker/cleanup收据
+artifacts/final-safety-crash-observer-before-fix.json
+artifacts/final-safety-ui.json
+artifacts/final-safety-network-before.json / final-safety-network-after.json / final-safety-network-diff.json（空diff）
+artifacts/final-safety-security.json（无任务残留、无相关新拦截、SAC1）
+artifacts/final-safety-sha256.json

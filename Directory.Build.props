@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic><DebugType>portable</DebugType>
+    <Version>2.3.0</Version><AssemblyVersion>2.3.0.0</AssemblyVersion><FileVersion>2.3.0.0</FileVersion>
+    <Product>Muse Proxy Router V2</Product>
+    <PublishSingleFile>false</PublishSingleFile><PublishTrimmed>false</PublishTrimmed>
+    <SelfContained>false</SelfContained><UseAppHost>true</UseAppHost>
+  </PropertyGroup>
+</Project>

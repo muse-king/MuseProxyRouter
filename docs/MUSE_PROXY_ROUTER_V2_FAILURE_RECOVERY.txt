@@ -1,0 +1,96 @@
+MUSE_PROXY_ROUTER_V2_FAILURE_RECOVERY
+STATUS: PARTIAL
+BUILD: PASS; independent Release, zero warnings/errors
+TESTS: PASS; 103/103 actual this-run unit/offline/mock/native process-lifetime tests; separate native Xray self-rescue PASS; independent scheduled simulation timeout/exit PASS and worker-failure gate PASS
+XRAY_SELF_HEAL: PASS for own local Xray crash -> single restart -> actual SOCKS5 HTTPS proxy-health verification -> test cleanup. Not process-wide TUN recovery.
+SING_BOX_SELF_HEAL: PARTIAL; own pre-TUN startup failure/cleanup and bounded safe-exit models tested; live TUN resource teardown NOT_TESTED
+UPSTREAM_RECOVERY: PARTIAL; bounded1/2/4-second retries and no core restart/fallback verified with mocks; production upstream outage not injected
+MANAGER_CRASH: PARTIAL; native Job Object child cleanup and independently scheduled process-exit simulation PASS; actual network restoration after V2/TUN crash NOT_TESTED
+RECOVERY_WORKER: PARTIAL; independent Task Scheduler simulation, manifest/checkpoints and observed worker cancellation gate PASS; privileged real-mutation worker mode not activated
+ROUTE_RESTORE: PARTIAL; Windows command backend implemented, narrow command/permission/postcondition logic tested through fake executor, actual route READ verified; actual route WRITE NOT_TESTED
+DNS_RESTORE: PARTIAL; IPv4-only Automatic/Static baseline and inverse commands implemented; actual current Automatic mode read verified; actual DNS WRITE NOT_TESTED
+TUN_RESTORE: PARTIAL; exact owned GUID/index/name/PnP-instance command plan implemented, foreign/pre-existing device rejection tested; no real device removal or driver changes performed
+RESOURCE_OWNERSHIP: PARTIAL; run/key/GUID/index/claim + baseline/after fingerprints + durable digest/checkpoints implemented; real TUN creation-side capture/ledger wiring unqualified
+ROLLBACK_IDEMPOTENCY: PASS for mock idempotence/partial failure/resume/corruption/conflict gates; live Windows rollback NOT_TESTED
+WINDOWS_SECURITY: PASS for this run's native candidate EXE/DLL, Xray, sing-box, standard Windows read-only command execution and scheduled simulation; no bypass. Privileged mutation execution NOT_TESTED.
+NETWORK_UNCHANGED: PASS; actual before/after route/DNS/adapter/system-proxy diff empty; no TUN or production component operated
+REAL_TUN: NOT_TESTED
+BLOCKERS: Actual route/DNS/device writes not tested or authorized. Independent recovery executable still has no active live recovery entry; actual privileged recovery/task and creation-side ownership capture are not qualified. Current candidate must not be used as a real-TUN safety guarantee.
+OWNER_NEXT_ACTION: Complete offline wiring of the typed ownership ledger to independent authorized recovery mode, including privilege/identity gates and creation evidence, before applying for any real TUN test. No production/network authorization requested by this report.
+
+本轮工程进展
+1. FailureRecovery.cs：分类处理Xray/sing-box/上游/管理程序/恢复worker异常。Xray最多受控恢复一次并验证实际代理健康；上游按1、2、4秒有界重试，不重启其他核心。失败后按停止自有分流、独立回滚、基线核验顺序处理。独立恢复未就绪则BLOCKED，恢复失败为PARTIAL，绝不伪造恢复成功。
+2. XrayIntegration.cs与LocalProxyHealth.cs：本工具持有的已退出Process才可尝试单次自救；保持EXE哈希门禁和端点释放等待；原生HTTPS测试通过127.0.0.1:20808，使用系统curl、正常TLS验证，不输出正文/凭据。健康未通过则清理自有核心。
+3. MainWindow.xaml.cs：候选UI检测自有Xray Faulted后最多尝试一次，结果明确显示；原运行UI不替换，不启动TUN。整体分流/网络恢复监控尚未接入真实TUN。
+4. WindowsRecoveryBackend.cs：真实Windows读取与撤销后端源码；默认两层mutationsAuthorized=false，命令执行拒绝实际修改。路由只处理GUID/接口索引/目标前缀/下一跳/PolicyStore确定的单条记录；恢复已有路由时仅恢复原Metric。IPv4 DNS恢复保留Automatic/Static模式，不把DHCP解析出的地址误当静态服务器。TUN仅允许测试前不存在、别名MuseV2-RunId且精确匹配GUID/索引/PnP身份的SWD设备；只生成单设备/remove-device，不删除驱动包、不重启Windows。
+5. RecoveryJournal.cs：变更清单CreateNew持久化、Flush(true)、摘要校验、Applying/Verified逐项检查点。清单先落盘才可能撤销；恢复中断后重新读取实际状态，不根据旧进度盲目重做。不覆盖已有清单。
+6. 独立Recovery组件新增只读--inspect-windows；模拟worker先持久化清单，再发ready（含digest），到期读取核验后执行模拟回滚。仍无可激活真实网络写入的CLI模式。
+7. FailureRecoveryTests.cs：自救预算、身份不明、上游退避、worker缺失、权限/核验失败、路由/DNS/TUN计划、默认禁止写入、后置核验、外部修改、日志续跑/清单损坏等。
+8. TestSimulationWatchdog.ps1：本轮候选构建独立任务验证，增加恢复worker被停止时的检测；只取消/删除本轮唯一模拟任务，不触碰已有任务。
+
+实际验证结果（不能混用）
+单元/模拟/原生进程生命周期：最终103/103通过。
+Xray本地原生自救：XrayLocalStart、PortConflictRejected、UnexpectedExitDetected、XraySelfHealWithActualProxyHealth、CancelledStart、SingBoxInvalidConfigRejected、SingBoxFilesCleaned、OwnedXrayStopped、PortReleased全部true；Error=null；TunStarted=false。实际健康验证发出一个显式SOCKS5 HTTPS请求，不修改任何现有网络路径。不是UDP/QUIC或ChatGPT/Codex覆盖验证。
+只读Windows后端：实际读到当前路由Metric=0、DNS Mode=Automatic。首次GUID读取返回null已定位为Windows接口GUID字符串带花括号，修复为GUID类型比较，并增加资源绑定/GUID规范化测试。首次读取结果保留，不把null误称为资源不存在的成功证据。
+独立worker最终模拟：timeout PID23308、process-exit PID54024，父进程3192与注册者52272不同，两者Rollback=PASS，模拟资源归零。
+worker故障模拟：PID29100仅属于唯一模拟任务，Task.Stop后WorkerFailureDetected=true、NoFalseSuccess=true、Rollback=BLOCKED。表示失去恢复能力时禁止继续，不是恢复已成功。
+全部临时任务TaskDeleted=true；原V2窗口PID15576保持，测试核心与20808已清理。
+真实路由/DNS/TUN写入、恢复权限提升、真实TUN故障均NOT_TESTED。
+
+恢复后端的安全边界
+当前恢复文件有基线/after/归属claim，撤销前后分别读取状态。命令返回0不足以通过，后置值必须与before一致。第三方改动、身份不明、状态冲突拒绝命令。
+源代码使用Windows正式PowerShell网络cmdlet和单设备PnP命令，没有loader、注入、驱动开发或执行策略参数。编码脚本只传固定/转义过的Windows命令，不是绕过Smart App Control的方法。
+Pnp设备移除、路由和DNS变更需要Owner另行授权与必要权限，本轮未调用Native Execute。源码实现并不证明其在真实TUN上具备执行资格。
+Windows路由没有天然的Muse所有权标签；当前归属claim来自创建侧清单，实际创建侧、权限保护、清单与任务摘要绑定仍须接线验证，不能仅凭RunId/name便认定现存资源属于V2。
+普通观察快照与写入后端的语义基线是两种数据：全网快照用于差异检查；精确恢复使用后端读取的模式/Metric等值及稳定GUID/索引/PnP/路由selector，不能混用旧RawJson字段。
+清单SHA-256用于完整性/防损坏，不是对同一用户恶意篡改的强权限认证；未来特权worker需固定经核验的清单与调用身份，不直接信任可写JSON中的批准标志。
+
+Fail-Closed说明
+正常分流期间Xray配置只有134 SOCKS5出口，没有DIRECT故障回退；候选sing-box匹配规则选择代理，不设置静默回退。模拟上游故障不修改Windows网络。
+但真实进程覆盖和失败流量行为仍未取得TUN证据；不能将上述配置声明当作全系统防泄漏PASS。
+自救最终失败并安全退出后，产品目标是恢复Windows测试前行为；此时原生DIRECT可能恢复。不能同时声称已退出分流且持续隐藏公网IP，不新增永久防泄漏策略。
+
+残留风险/门禁
+独立恢复组件当前仅模拟、只读比较和检查，没有真实执行路由/DNS/PnP的入口。真实网络恢复backend已实现源码但未与管理员worker安全接线；因此暂不满足下一轮真实TUN测试申请条件。
+TUN清理命令在本机真实设备上的支持、异步删除与残留路由情况未验证，不能假设进程退出自动恢复网络。断电/用户注销/任务服务不可用仍未验证。
+自动自救只覆盖候选自有Xray UI；完整FailureRecovery动作依赖适配器，实际TUN监督链尚未运行。Mock Actor的Ready=true只用于测试，不代表实际恢复就绪。
+超时/命令部分完成时以实际状态继续，不能从checkpoint宣称完成。恢复worker故障时保留BLOCKED告警和资源日志，不无限创建watchdog。
+
+人工恢复说明
+本轮没有真实网络变更，不需要人工reset网络。不要使用全局netsh reset、清空路由、重置DNS、kill同名核心或卸载驱动作为回滚。
+未来离线人工恢复必须使用已获授权并验收的独立worker及本次清单：确认RunId、摘要、GUID/接口索引/PnP和进程身份；只停止自有执行层；逐项撤销精确记录的变更；读取后置状态与before比较；未知共享资源停止修改并保存错误、残留键和当前指纹。
+当前Recovery.exe的--simulate/--diff/--inspect-windows不是可用的真实紧急恢复入口，不能据此开启TUN。
+
+修改文件
+src/MuseProxyRouterV2.Core/WindowsRecoveryBackend.cs
+src/MuseProxyRouterV2.Core/FailureRecovery.cs
+src/MuseProxyRouterV2.Core/RecoveryJournal.cs
+src/MuseProxyRouterV2.Core/LocalProxyHealth.cs
+src/MuseProxyRouterV2.Core/XrayIntegration.cs
+src/MuseProxyRouterV2.Core/NetworkRecovery.cs
+src/MuseProxyRouterV2.App/MainWindow.xaml.cs
+src/MuseProxyRouterV2.Recovery/Program.cs
+tests/MuseProxyRouterV2.Tests/FailureRecoveryTests.cs
+tests/MuseProxyRouterV2.Tests/RecoveryTests.cs
+tests/MuseProxyRouterV2.Tests/Program.cs
+docs/TestSimulationWatchdog.ps1
+
+证据
+artifacts/failure-recovery-build.txt
+artifacts/failure-recovery-tests.json
+artifacts/failure-recovery-native.json
+artifacts/windows-readonly-before-guid-fix.json / windows-readonly-results.json
+artifacts/failure-recovery-watchdog.json（含每个ready/receipt/journal路径）
+artifacts/failure-recovery-network-before.json / failure-recovery-network-after.json / failure-recovery-network-diff.json
+artifacts/failure-recovery-security.json
+artifacts/failure-recovery-ui.json
+artifacts/failure-recovery-sha256.json
+
+源码回滚
+备份artifacts/failure-recovery-backup-20261013-232748，包含本轮修改前src/tests和模拟任务脚本。候选在独立artifacts目录，未替换正在运行的V2、未修改AppData有效配置。回滚源码按备份恢复已有文件，新增源码先归档；保留证据，不操作其他项目。临时任务已撤销，自有核心已结束，20808释放。
+本轮未使用VM/容器，未安装驱动、提升权限、部署或修改系统网络与安全设置。
+
+正式资料
+https://learn.microsoft.com/en-us/powershell/module/dnsclient/set-dnsclientserveraddress
+https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/pnputil-command-syntax
+https://git.zx2c4.com/wintun/tree/api/adapter.c

@@ -1,0 +1,19 @@
+MUSE_PROXY_ROUTER_V2_CAPTURE_ADMIN_GATE
+
+ADMIN: PASS
+RECOVERY_WORKER: PASS
+PROCESS_IDENTITY: PASS
+TASK_SCHEDULER: PASS
+DRIVER: PASS（只读元数据；真实捕获执�?NOT_TESTED�?WINDOWS_SECURITY: PASS（本次只读及 MOCK 执行范围�?NETWORK_UNCHANGED: PASS
+CLEANUP: PASS
+BLOCKERS: 真实 WinDivertOpen、真实捕获停止及数据转发未测试，必须另行授权；本轮没有安装、重载或卸载驱动�?OWNER_NEXT_ACTION: 可申请仅针对专用测试连接的、最�?0秒真实捕获测试；本轮停止，不自动开启�?
+实际执行和证�?- 正规 UAC；Owner 批准管理�?PowerShell 控制程序。未设置 ExecutionPolicy Bypass、未修改 Windows 安全策略�?- 首次只读恢复检查成功，但检查脚本生成的 MOCK 计划�?UTF-8 BOM（EF-BB-BF）；候选按 JSON 字节读取，子进程未生成身份回执。保�?first-result.json。不修改产品源码；仅把本次诊断计划改为无 BOM UTF-8，然后再次正�?UAC 完成本次复验�?- 捕获子进�?PID 54024，管理员令牌 TokenElevation=true；恢复任务进�?PID 35904，同样实际读�?TokenElevation=true。使�?OpenProcess QUERY_LIMITED_INFORMATION、OpenProcessToken TOKEN_QUERY、GetTokenInformation 只读核验，未改变令牌或模拟身份�?- 两�?SID：S-1-5-21-3794932141-2474948104-2805980103-1001。RunId：a91149febba54ba6b9aa28f26aafc547。捕获角色及计划哈希�?result.json；恢复角色通过 guard.ready.json、任务动作路�?参数及本�?RunId 计划关联，RunId不是另行声称来自操作系统令牌�?- 捕获 EXE：C:\Users\<USER>\Documents\ChatGPT\Software Ecosystem Clean\Muse Proxy Router V2\artifacts\capture-safety-development-20261014\bin\MuseProxyRouterV2.App\release\MuseProxyRouterV2.exe
+  SHA256�?EA547CD4920912255EEBAFBDE8EB8FEA82415D45D97F834A89E066E749B24D3
+- 恢复 EXE：C:\Users\<USER>\Documents\ChatGPT\Software Ecosystem Clean\Muse Proxy Router V2\artifacts\capture-safety-development-20261014\bin\MuseProxyRouterV2.Recovery\release\MuseProxyRouterV2.Recovery.exe
+  SHA256�?4606B04AC72C9C2F5DF44558EEA7D3A30E2F053468D9D4303B84676DE7944AA
+- 任务：MuseV2-CaptureTest-a91149febba54ba6b9aa28f26aafc547；当前用�?SID 核对通过，InteractiveToken=3、Highest=1。恢复进程由任务计划独立启动，父 PID 3192，不是管理员控制进程的直接子进程�?- 将捕获身份临时改为活着的管理员控制进程身份，恢复程序拒绝停止（退出码1），控制程序及捕获子进程均保持存活；恢复原始身份后，独立任务�?5秒计划截止点停止 MOCK 卡死子进程�?- guard.result.json：Timeout / PASS / ProcessExited=true / ResourceReleased=true / MOCK_OWNER_EXITED_NO_NATIVE_HANDLES�?- 所有计�?Mode=MOCK，OwnerAuthorized=false，Client=null。没有网络监听、真实连接或 WinDivert 句柄；MOCK 状态中�?Handles=1 只是模拟计数，绝不是原生捕获证据�?- 驱动：WinDivert Running，StartMode Disabled，现�?WinDivert64.sys Authenticode Valid；SHA256 8DA085332782708D8767BCACE5327A6EC7283C17CFB85E40B03CD2323A90DDC2。未调用驱动管理变更 API；签�?服务存在不等于真�?WinDivertOpen 已通过�?- SAC VerifiedAndReputablePolicyState=1；本窗口没有与候�?WinDivert/只读令牌组件相关的新3077�?033事件。不把其他软件的事件误记为本项目拦截�?- 网络前后：Routes、DNS、Adapters、Proxy 差异�?�?6个原有目标进�?PID/启动时间保持一致�?- 候�?EXE/Core.dll 前后哈希一致；临时任务0、候选控�?捕获/恢复进程残留0。原�?V2、v2rayN、Xray、ChatGPT、Codex未停止�?
+证据目录
+C:\Users\<USER>\Documents\ChatGPT\Software Ecosystem Clean\Muse Proxy Router V2\artifacts\capture-admin-gate-20261014-041533
+result.json：管理员令牌、SID、进程路�?哈希、RunId、任务和身份拒绝检查�?identity.json / identity-after.json：构建身份与前后哈希�?security-driver.json / ci-events.json：驱动与Windows安全信息�?network-before.json / network-after.json / network-diff.json：只读网络基线和差异�?process-before.json / process-after.json / process-preservation.json / cleanup.json：原进程保留与清理�?first-result.json：保留首次诊断脚本失败证据�?admin-readonly.ps1：本次可审阅的只�?MOCK复验脚本�?
+边界
+管理员执行资格和模拟卡死止捕已经实测；真实WinDivert句柄创建/释放、原生转发、真实崩溃恢复仍 NOT_TESTED。没有部署、没有切换网络。需要真实捕获的下一阶段必须取得单独授权�?

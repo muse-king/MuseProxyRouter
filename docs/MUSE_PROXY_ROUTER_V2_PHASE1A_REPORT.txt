@@ -1,0 +1,26 @@
+MUSE_PROXY_ROUTER_V2_PHASE1A_REPORT
+STATUS: PASS
+BUILD: PASS — 复用 final-safety-development-20261014 Release 构建；保留当前运行 UI PID 15576。未重新构建或部署。
+START: PASS — 通过 V2 Tests --verify-xray 调用同项目 XrayManager；未启动 sing-box/TUN。
+XRAY_PID: 57128
+LISTEN_PORT: PASS — 127.0.0.1:20808，Windows TCP 记录 OwningProcess=57128。
+PUBLIC_EXIT: 38.126.114.133 — 系统 curl.exe 经 socks5h://127.0.0.1:20808 请求 https://api.ipify.org，HTTPS 校验未禁用，CurlExit=0。
+UPSTREAM: 192.168.170.134:15335；Windows 记录本次 Xray 与其建立 TCP 连接。
+CONFIG: PASS — Xray 原生 -test 校验及实际启动通过；认证从既有 DPAPI 文件读取，stdin 传入核心，无明文配置落盘、无凭据日志。
+STOP: PASS
+CLEANUP: PASS — 测试管理进程及 PID 57128 退出；20808 TCP/UDP 均无残留监听。
+NETWORK_UNCHANGED: PASS — Routes/Dns/Adapters/Proxy 快照差异为空；原有 ChatGPT/Codex/V2 进程身份全部保留。测试前未发现 v2rayN/Xray，未操作或修改其文件配置。仅证明本次采样状态，未进行聊天业务测试。
+WINDOWS_SECURITY: PASS — 正常原生执行成功，本次未观察到相关 CI3077/3033；安全策略未修改。
+PORT_CONFLICT: PASS — 第二个候选启动被拒绝且原有候选 PID 保持不变。
+BLOCKERS: Phase 1A 无；真实 TUN 的独立恢复执行资格与创建侧资源身份记录门禁仍未完成。
+NEXT_STEP: 完成真实网络恢复入口与资源观测接线的离线验证，再申请 Phase 1B 单独授权；当前不开启 TUN。
+
+证据目录: artifacts/phase1a-20261014-010834-*
+-result.json: 出口与停止结果
+-listener-evidence.json: 监听及上游连接 PID
+-identity.json: 本次测试 EXE/Core DLL/Xray SHA256
+-network-before.json / -network-after.json: 网络基线和结束采样
+-process-before.json / -process-after.json: 原有进程身份
+-verification.json: 差异、清理和 CI 核验
+
+说明：本次验收使用 V2 已有原生测试程序驱动真实 XrayManager，不是通过 WPF 点击按钮；证明 V2 核心控制能力，未测试 TUN/透明分流/UDP/QUIC/DOT，也未宣称 ChatGPT/Codex 分流通过。

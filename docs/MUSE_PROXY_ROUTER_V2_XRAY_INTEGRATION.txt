@@ -1,0 +1,45 @@
+MUSE_PROXY_ROUTER_V2_XRAY_INTEGRATION
+STATUS: PARTIAL
+SOURCE: C:\Users\<USER>\Documents\ChatGPT\Software Ecosystem Clean\Muse Proxy Router V2
+VERSION: 2.2.0 independent candidate
+BUILD: PASS; Release 0 warnings/0 errors; 51/51 unit/offline/mock tests, native WPF startup plus 3 management lifecycle assertions PASS
+XRAY_INTEGRATION: PASS for independent local core/config generation/DPAPI credentials/owned process management/UI; no v2rayN source copied
+XRAY_START_STOP: PASS; actual core startup, occupied-port rejection and own-core shutdown verified
+DEDICATED_PORT: PASS; 127.0.0.1:20808 SOCKS5; no 10808 binding; TCP/UDP conflicts checked before start; released after tests
+UPSTREAM_134: PASS; actual authenticated SOCKS5 path to 192.168.170.134:15335, HTTPS request TLS verification enabled; observed public exit 38.126.114.133
+SING_BOX_INTEGRATION: PARTIAL; generated config targets 20808, sing-box 1.14.3 check PASS; real TUN run NOT_TESTED
+WINDOWS_SECURITY: PASS for normal native EXE/DLL execution and Xray run/test in this run. No alternate loader, exemption or security policy change. This is not future reputation/signing qualification.
+NETWORK_UNCHANGED: PASS for system configuration and existing services; only candidate localhost listeners and allowed test connections were created and cleaned. No TUN/routes/DNS/firewall/proxy/Gateway/VM changes.
+ROLLBACK: PASS for isolated core shutdown/20808 release/source backup; actual TUN rollback NOT_TESTED
+REAL_PROCESS_ROUTING: NOT_TESTED
+TCP: PASS only for explicit localhost SOCKS5 -> 134 -> HTTPS test; process-wide TCP capture NOT_TESTED
+UDP: NOT_TESTED
+QUIC: NOT_TESTED
+CHATGPT: NOT_TESTED
+CODEX: NOT_TESTED
+DOT: NOT_TESTED
+DEPLOYMENT: NOT_TESTED; no existing application replaced or production routing switched
+BLOCKERS: TUN activation not authorized; sing-box console shutdown and route restoration not natively qualified; actual process/TCP/UDP/QUIC and application coverage still require controlled authorization. The 10808 old external endpoint is not required by the new Xray transport.
+OWNER_NEXT_ACTION: After reviewing this candidate, separately authorize a maintenance-window host TUN lifecycle/routing experiment with independent connectivity and explicit rollback gates. Do not start TUN from the generated JSON until authorized.
+
+实际结果
+Xray 26.10.10，独立复制到V2候选artifacts/components，仅复用核心EXE；与原文件SHA-256一致，原v2rayN目录未修改�?第一轮：PID50628�?0808监听，curl通过SOCKS5访问https://api.ipify.org，TLS证书验证保留，出�?8.126.114.133，停止后端口释放�?连接归属轮：PID27740，Windows记录同时显示127.0.0.1:20808监听、回环入站Established以及192.168.170.1:64653 -> 192.168.170.134:15335 Established；同轮HTTPS成功，退出清理完成�?最终验收轮：PID53548，CollisionRejected=true，原核心保持运行，HTTPS出口相同，Stopped=true、PortReleased=true�?这些都是显式代理客户端测试，不是Chrome/ChatGPT/Codex的透明接管验证�?
+源码修改
+src/MuseProxyRouterV2.Core/XrayIntegration.cs：Xray配置生成、当前用户DPAPI加密凭据、SHA-256身份校验、独立端口冲突检查、标准stdin传配置、配置校验、启动与本地健康、故障清理、停止自有Process�?src/MuseProxyRouterV2.Core/XrayRuntimeSettings.cs：核心路径、哈希、加密凭据路径配置；不含明文认证�?src/MuseProxyRouterV2.Core/IntegratedSession.cs：Xray先启动、sing-box后启动；反向停止；TUN清理失败时不撤掉传输、不自动重启。真实TUN部分仍有资格门禁�?src/MuseProxyRouterV2.Core/RoutingExecution.cs：保留旧10808候选兼容；集成会话明确使用20808；DIRECT、局域网排除、核心进程排除保留�?src/MuseProxyRouterV2.Core/MuseProxyRouterV2.Core.csproj：正�?NET DPAPI依赖System.Security.Cryptography.ProtectedData 8.0.0�?src/MuseProxyRouterV2.App/MainWindow.xaml / .xaml.cs：原界面增加本地Xray启动/停止�?0808状态和退出时清理；现�?0808检测标为外部旧代理，仅观察；未加可直接启用TUN的按钮�?tests/MuseProxyRouterV2.Tests/XrayTests.cs / Program.cs：新增配置、凭据保护、端口策略、缺失凭据与授权门禁测试；真实本地验证由同一V2 Core管理器执行�?Directory.Build.props：候选版�?.2.0�?
+安全与凭�?只读已有本机Xray配置中匹�?92.168.170.134:15335的唯一认证入口，由程序内部读取，不向模�?终端输出认证值�?凭据持久化在artifacts/private/gateway.dpapi，使用Windows当前用户DPAPI；不写源码、不写明文候选JSON、不放命令行、不打印配置。该文件已被artifacts gitignore排除，不应复制到其他用户或提交�?实际带认证的Xray配置只通过标准stdin传入核心，非规避执行检查的加载方式。Xray及进程标准输出不持久化，避免采集通信元数�?配置错误中可能出现的敏感内容�?.NET序列化仍使用托管字符串，不能保证全部内存副本立即擦除；已对显式凭据字节缓冲区清零。DPAPI不防御同一Windows用户上下文的恶意程序�?候选只绑定127.0.0.1:20808；其他本机程序也可显式连接这个本地入口，它本身不是进程规则防火墙�?Xray配置只有134 SOCKS5出口，没有DIRECT回退。应用未匹配DIRECT由sing-box负责，本轮未运行该接管层�?
+状态与故障恢复边界
+LocalReady只表示本地核心就绪，不等于全应用已代理。核心退出后状态显示Faulted，UI未自动重新启动。公网健康由独立验收取得，UI没有将每个本地连接标为业务成功�?停止仅作用于本工具创建并持有Process对象的Xray，不按名称枚�?杀进程，不触碰现有v2rayN/Xray�?本地Xray的受控终止仅释放其自身监听与测试连接，不影响系统路由。TUN层不能类推，本轮仍不执行。sing-box当前安全关闭接口不足，须在授权试验中完善/验证，不能宣称整体分流退出已验收�?真实连接统计尚未集成，窗口中命中的进程仍明确不是代理流量证据�?
+使用候选本地核心（无TUN�?候选UI：artifacts/xray-development-20261013/bin/MuseProxyRouterV2.App/release/MuseProxyRouterV2.exe
+同目录xray-runtime.json只保存核心路径、哈希和加密凭据路径，已准备好�?打开该候选UI后，可点击“启动本地Xray�?“停止本地Xray”，仅管�?0808；不需要另行启动v2rayN。此操作不等于真实进程分流�?正在打开的旧V2未替换，桌面快捷方式未修改。本轮没有把新UI留在运行状态，所有验证实例已结束�?
+证据
+artifacts/xray-build.txt
+artifacts/xray-tests.json�?1/51，OFFLINE_AND_MOCK_ONLY�?artifacts/xray-native.json
+artifacts/xray-native-final.json
+artifacts/xray-native-final-connections.json
+artifacts/xray-native-acceptance.json
+artifacts/xray-ui.json
+artifacts/xray-tests.json.xray-chain.json（无凭据，指�?0808；sing-box check通过�?artifacts/xray-sha256.json
+
+回滚
+备份：artifacts/xray-source-backup-20261013-215851�?只停止自有候选UI/核心，确�?0808无监听；按备份恢复本轮源�?项目文件/Directory.Build.props，不修改AppData原规则、其他代理、系统配置或Gateway�?候选components、加密凭据与构建目录均独立；不需要删除任何生产文件。保留构建证据，凭据不随报告分发�?
+参�?https://xtls.github.io/en/document/command.html （标准stdin配置�?https://github.com/XTLS/Xray-core/blob/main/infra/conf/socks.go （SOCKS配置实现�?https://sing-box.sagernet.org/configuration/route/rule/ （Windows进程规则�?

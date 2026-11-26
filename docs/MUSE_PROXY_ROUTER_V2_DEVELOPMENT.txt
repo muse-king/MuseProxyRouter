@@ -1,0 +1,40 @@
+MUSE_PROXY_ROUTER_V2_DEVELOPMENT
+STATUS: PARTIAL
+SOURCE: C:\Users\<USER>\Documents\ChatGPT\Software Ecosystem Clean\Muse Proxy Router V2
+VERSION: 2.1.0 candidate; open 2.0.0 UI not replaced
+BUILD: PASS; Release, 0 warnings/0 errors; 42/42 unit/offline/mock tests; native WPF fixture startup and 3 lifecycle assertions PASS
+ARCHITECTURE: PARTIAL; V2 control plane + separate sing-box 1.14.3 TUN/SOCKS5 execution provider. No protocol or packet engine developed.
+EXECUTION_COMPONENT: PARTIAL; native sing-box version and config check PASS; run not invoked; lifecycle adapter implemented but graceful console stop/recovery incomplete.
+WINDOWS_SECURITY: PASS for normal native candidate test/UI and sing-box version/check execution in this run only. No loader fallback or security changes. TUN privilege/driver activation NOT_TESTED.
+PROCESS_RULES: PASS for generated/configured rules only: ChatGPT.exe, codex.exe, chrome.exe, codex-code-mode-host.exe. Existing user config preserved; sandbox service not default and rejected by candidate generator pending audit.
+REAL_ROUTING: NOT_TESTED
+DIRECT_ROUTING: NOT_TESTED
+TCP: NOT_TESTED
+UDP: NOT_TESTED
+QUIC: NOT_TESTED
+CHATGPT: NOT_TESTED
+CODEX: NOT_TESTED
+DOT: NOT_TESTED
+NETWORK_UNCHANGED: PASS for task actions: no TUN, routes, DNS, firewall, proxy, existing service, Gateway or VM operations.
+ROLLBACK: PASS for source backup and isolated candidate artifacts. Actual TUN route restoration NOT_TESTED.
+DEPLOYMENT: NOT_TESTED; no production deployment
+BLOCKERS: Network-changing TUN start not authorized. 10808 listener absent at verification. Safe stop of console provider cannot yet be qualified: CloseMainWindow is best effort; if unavailable it reports RecoveryRequired and prohibits restart rather than killing unrelated services. Real exit/route restoration needs authorized controlled test. No actual traffic counters or application coverage proof. No VM/container used.
+OWNER_NEXT_ACTION: Authorize one narrowly scoped HOST maintenance-window TUN experiment plus controlled shutdown validation, only after confirming 10808, trusted component identity and independent connectivity/rollback. Authorization must explicitly permit temporary interface/routes and stopping only the candidate-owned provider; current application interruption must remain prohibited. If these safeguards cannot be established, do not run it.
+
+本轮具体改动
+1. RoutingExecution.cs：生成独�?sing-box 1.14 配置，SOCKS5 127.0.0.1:10808，进程规�?PROXY、最�?DIRECT；本�?私有网段和执行核心优�?DIRECT；日志关闭；IPv4-only TUN。禁用的管理配置不生成代理选择规则。拒绝递归和未经审计的 sandbox service�?2. SingBoxProvider.cs：普通原生启动接口、固�?EXE SHA-256 校验、独立随机配置；只拥有自己的 Process，不操作现有代理。此 run 接口本轮未调用。关闭逻辑尚不是完整可部署方案�?3. RoutingController：授�?权限/组件资格/代理协议四个门禁全部通过才允许调用执行层；串行启停、异常退出可见、FAULTED/清理失败阻止重入；不自动恢复，不把启动等同于已代理。真实连接数始终 UNKNOWN�?4. Configuration.cs：新配置默认四条已指定规则。现�?AppData config.json 未修改，不自动删除已有规则�?5. MainWindow.xaml.cs / App.xaml.cs：修复配置保存失败后的启用状态和无效规则阻止停止的问题，新增隔离 UI fixture 故障测试；真实分流按钮未接入�?6. RoutingTests.cs / Program.cs：新增配置和模拟生命周期测试。原18项与新增24项合�?2项。本轮实际执行，不沿用旧PASS�?7. Directory.Build.props：候选元数据2.1.0。framework-dependent、无single-file/trimming、自定义加载�?发布包�?
+真实机制与边�?sing-box �?Windows process_name/process_path 是路由选择能力；必须通过 TUN 入口接收原始连接，JSON�?0808监听本身不能透明接管。TUN会涉及虚拟接口与路由，因此不在本轮允许启动范围。未匹配进程选DIRECT，但仍可能经过TUN网络栈，这不等于其全部底层路径未改变。现有已建立连接不保证安全迁移。DNS策略未改造，实际Windows DNS和IPv6/绑定接口等绕过边界需要单独验证，不能声称全覆盖�?SOCKS5出口未限制为TCP；配置支持UDP意图，但未获得V2真实UDP/QUIC证据�?
+停止与回�?本轮只新�?修改V2源码与独立artifacts。正在打开的旧V2未关闭、未覆盖，正式网络组件未操作�?源备份：artifacts/source-backup-20261013-214458，含sha256清单�?撤销候选源码时先关闭候选UI（本轮fixture已自动退出），按备份恢复本轮改动文件；保留用户AppData配置与所有其他项目�?未来TUN测试必须先保存接�?路由/DNS/服务状态；仅停止自有候选组件，逐项核对恢复。严禁盲目删除路由、重启代理或清空防火墙作为回滚。缺少恢复证据时不授权生产集成�?
+最小运行步骤（本轮仅验证，不启用网络）
+1. dotnet build MuseProxyRouterV2.sln -c Release --artifacts-path artifacts/development-20261013
+2. artifacts/development-20261013/bin/MuseProxyRouterV2.Tests/release/MuseProxyRouterV2.Tests.exe artifacts/development-tests.json
+3. D:\sing-box-1.14.3-windows-amd64\sing-box.exe check -c artifacts/development-tests.json.candidate.json
+4. 不执�?sing-box run、不启用TUN、不将候选配置导入当前v2rayN�?
+证据
+artifacts/development-build.txt
+artifacts/development-tests.json（OFFLINE_AND_MOCK_ONLY�?artifacts/development-tests.json.candidate.json（本机sing-box check退�?�?artifacts/development-ui.json（Visible=true�?项生命周期true，RealRoutingStarted=false�?artifacts/component-execution-qualification.json（sing-box 1.14.3，version退�?，构建SHA可追溯）
+artifacts/development-sha256.json
+
+官方能力依据
+https://sing-box.sagernet.org/configuration/route/rule/
+https://sing-box.sagernet.org/configuration/inbound/tun/

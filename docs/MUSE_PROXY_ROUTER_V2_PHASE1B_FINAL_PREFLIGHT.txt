@@ -1,0 +1,79 @@
+MUSE_PROXY_ROUTER_V2_PHASE1B_FINAL_PREFLIGHT
+CONCLUSION: BLOCKED
+CHECK_DATE: 2026-10-14T02:00:27.2704683+08:00
+NETWORK_BASELINE: PASS — 路由70项、DNS记录20项、网卡7项；原始IPv4地址单独保存。系统代理ProxyEnable=1、ProxyServer=localhost:15236、AutoConfigURL=null。本机15236由PID53328监听；本轮未观察到v2rayN/xray/sing-box进程、10808/20808监听或134:15335活动连接。不能把历史拓扑直接当作当前运行状态，也不据此诊断故障。
+BUILD_IDENTITY: PASS — 恢复EXE、Core DLL、Tests EXE均与Phase1B SHA清单一致；源码与构建未在本轮修改。
+ADMIN_READONLY: PASS — 引用上一轮Owner正规UAC授权后实际直接/Highest任务只读回执；本轮不再提权、不保留高权限进程。该权限证明不是永久授权，真实测试需重新取得正规UAC批准。
+RECOVERY_ENTRY: IMPLEMENTED_NOT_LIVE_TESTED — --watch-owned / --recover-owned显式网络授权、管理员角色、请求OwnerAuthorized和归属核对齐备；未执行真实撤销。
+CREATION_OWNERSHIP: WIRED_NOT_LIVE_TESTED — Xray记录真实自有PID/启动时间/路径/SHA/父PID；sing-box创建前保存基线与CreationPending，启动后ObserveCreated记录实际GUID/索引/名称/PnP/路由/DNS；恢复重读身份、冲突BLOCKED，先撤销路由再撤销自有TUN。
+INDEPENDENT_RECOVERY: PASS_SIMULATION_ONLY — 本轮独立任务恢复进程在测试管理进程强制退出后继续执行；管理PID56592，恢复PID45532，OwnedProcessExited，模拟恢复PASS，自行删除任务。没有依赖生产V2、Codex或互联网触发恢复。
+TIMEOUT_WATCHDOG: PASS_SIMULATION_ONLY — 复核同一构建此前实际60秒测试，收据ElapsedMs=60107，任务清理PASS。未重复60秒已通过测试，未把模拟结果当作真实路由恢复结果。
+WINDOWS_SECURITY: PARTIAL — 本轮sing-box version/check均退出0；SAC状态1；无本轮相关CI3077/3033。Wintun DLL签名Valid，但未加载、没有实际TUN/驱动执行资格证明。
+TUN_DEPENDENCY: BLOCKED — 当前查询未发现Wintun系统驱动或wintun.inf_*驱动包；System32/drivers/wintun.sys不存在；sing-box目录无wintun.dll，仅其他v2rayN目录存在签名DLL。不能认定该DLL已在系统安装或证明下一次加载不会安装/更新驱动。
+LIVE_TEST_ENTRY: BLOCKED — V2SafetyFactory.Create已提供保护生命周期API，但检索src/tests未发现实际调用；WPF仍仅规则管理/Xray控制/只读安全提示，测试CLI只有模拟生命周期/超时/崩溃入口。不得把未调用的API当作可执行真实Phase1B测试入口，不能用sing-box run命令绕过恢复门禁。
+NETWORK_UNCHANGED: PASS — 前后Routes/Dns/Adapters/Proxy差异为空，原有进程身份无缺失；测试任务/进程零残留。
+REAL_TUN: NOT_TESTED
+OWNER_NEXT_ACTION: 先完成可审阅、默认dry-run的真实Phase1B执行入口，并明确官方签名TUN驱动初始化授权范围；在不安装驱动的现有限制下保持BLOCKED。仅授权开启TUN不足以隐含批准驱动安装。
+
+一、阻断依据与取证边界
+Wintun官方源码的WintunCreateAdapter调用DriverInstall，然后创建适配器：
+https://git.zx2c4.com/wintun/tree/api/adapter.c （约1487–1503行）
+官方TUN配置文档： https://sing-box.sagernet.org/configuration/inbound/tun/
+文件签名有效只证明文件签名；版本命令和配置check没有创建适配器，不证明内核依赖可以加载，也不证明首次创建无需驱动安装。
+本轮驱动查询为只读CIM、DriverStore目录和明确文件路径；“未查到”不冒充全系统绝对不存在，但不足以满足“已安装且无需新增驱动”门禁。没有加载DLL、没有驱动安装尝试。
+当前创建恢复清单覆盖自有进程/TUN/路由/DNS/配置/任务，不覆盖首次驱动包安装的撤销，因此不得未经授权通过第一次TUN启动自动触发此类变更。
+管理员读操作能执行并不证明所有真实Set/Remove/PnP命令一定成功；该结果应由未来受控试验取得，而不能提前标记PASS。
+
+二、待授权真实试验的精确范围（仅计划，本轮不执行）
+- 单独版本目录，不覆盖当前V2。
+- 一个唯一运行ID、一份独立恢复检查点、一个Highest独立任务、一个60秒超时窗口。
+- 专属Xray监听127.0.0.1:20808，SOCKS5上游192.168.170.134:15335；不修改原有10808/15236代理。
+- 一个候选自有TUN MuseV2-<运行ID>，IPv4地址172.31.255.1/30，MTU1500，auto_route=true、strict_route=false。当前连接网段未发现与该/30重叠，开启前仍需重新核验。
+- 仅允许本次明确归属的适配器及IPv4路由创建/撤销，不授权删除驱动、修改其他适配器、系统代理、全局DNS、防火墙。
+- 首次Phase1B规则应为空或只含独立测试程序，未匹配DIRECT；不能使用当前包含ChatGPT/codex/chrome等默认四规则的通用测试JSON。先只验收生命周期，不测试生产应用。
+- sing-box的系统路由接管可能影响未匹配应用；DIRECT不是保证现有连接路径完全不受影响。配置中局域网/回环与代理组件DIRECT排除只是设计，不代表真实验证已通过。
+- 如确认需要驱动安装，必须停止并单独审批官方组件身份、安装/升级与回滚范围。当前未授权，不能悄悄执行。
+
+三、60秒未来测试顺序
+0. 重采基线、确认候选身份、20808空闲、测试网段无冲突；保存离线记录。
+1. Owner单独批准真实变更与正规UAC；依赖仍未取得资格或需要未授权安装时停止。
+2. 独立恢复任务启动，核验实际管理员令牌、worker PID/启动时间/SHA、RunId、AUTHORIZED_LIVE、截止时间和持久化请求；不就绪时不得启动核心/TUN。
+3. 启动自有Xray，再启动唯一自有sing-box；记录真实资源；前10秒完成最低启动核验，任何归属未确定即停止。
+4. 提前手动停止测试分流，不等到60秒作为正常停止方案；60秒独立超时作为最后保护。
+5. 停止自有核心，独立恢复撤销归属清单并重读实际状态；恢复命令返回0不足以通过。
+6. 比对原始路由/DNS/网卡/代理以及原有进程；仅实际恢复核验通过且任务/监听/进程无残留才通过。
+60秒是触发截止，不保证恢复操作在60秒内全部完成，不承诺绝对零断线。
+
+四、停止条件
+- 任何需要未授权驱动安装/升级、系统策略调整或改变现有代理的步骤。
+- UAC拒绝、SAC/CI拦截、worker失联、权限/哈希/RunId不符、恢复租约超时。
+- 20808占用、地址冲突、重复TUN或核心。
+- 创建侧清单不完整、未知接口/共享路由/DNS变化、进程PID复用或资源身份漂移。
+- 当前ChatGPT/Codex连接异常、需要范围外网络操作。
+不自动重试开启TUN，不无限重启，不绕过安全机制。
+
+五、离线停止与恢复（未来已授权后的人工说明）
+测试开始前在本机保存/打印：候选恢复EXE绝对路径、本次RunId、guard/request-RunId.json、guard/owned-RunId.json、guard/receipt-RunId.json及已授权的管理员恢复窗口。不能依赖本次聊天或云端取得这些路径。
+紧急停止须调用真实测试执行器的Stop；当前WPF“停止管理”不能停止真实TUN，因此先补齐执行入口是门禁。
+独立恢复进程应在超时/管理或自有组件退出时自行运行。不得为等待恢复而重启当前v2rayN/Veee。
+若需人工续跑，在预先已合法授权的管理员窗口，用原请求与原收据路径执行：
+& '<候选目录>\MuseProxyRouterV2.Recovery.exe' --recover-owned '<guard\request-RunId.json>' '<guard\receipt-RunId.json>' --network-authorized
+该命令本轮不要执行；必须使用实际登记的请求，不手写或仿造归属信息，不套用模拟清单。
+恢复会验证PID/启动时间/路径/SHA/父PID、接口GUID/索引/名称/PnP以及路由前缀/下一跳/Metric。只处理精确归属资源；冲突时BLOCKED，不能全局重置网络。
+同一请求可重复续跑；已恢复资源不重复修改。保留events/progress和失败收据。
+如恢复BLOCKED或有残留，停止试验并保留证据，不按名称批量结束xray/sing-box、不删除未知网卡、不清空路由、不重置DNS。实际网络恢复失败可能继续影响连接，这也是不能保证零风险的原因。
+
+六、本轮证据
+artifacts/phase1b-preflight-20261014-015329-network-before.json / network-after.json
+artifacts/phase1b-preflight-20261014-015329-process-before.json
+artifacts/phase1b-preflight-20261014-015329-proxy-state.json
+artifacts/phase1b-preflight-20261014-015329-ipv4-addresses.json / address-check.json
+artifacts/phase1b-preflight-20261014-015329-identity.json
+artifacts/phase1b-preflight-20261014-015329-tun-components.json
+artifacts/phase1b-preflight-20261014-015329-independent.json （SIMULATION_ONLY）
+artifacts/phase1b-preflight-20261014-015329-verification.json
+既有同构建证据：phase1b-tests.json 139/139、phase1b-timeout60-qualified.json、phase1b-crash-qualified.json。
+既有管理员实际回执：artifacts/admin-readonly-20261014-014506/direct.json、scheduled.json、review.json。
+
+结束说明
+本轮仅只读核验、sing-box version/check及模拟独立恢复验证。未开启TUN、未提权、未安装驱动、未修改网络、未操作当前代理或应用、未部署；测试资源全部清理。结论BLOCKED，等待Owner下一步授权。

@@ -1,0 +1,74 @@
+MUSE_PROXY_ROUTER_V2_RECOVERY_GATE
+STATUS: PARTIAL
+BUILD: PASS; independent Release build, 0 warnings/0 errors
+TESTS: PASS; this run 63/63 unit/mock/offline/native-process-lifetime tests; separate actual local-core recovery receipt PASS; native WPF fixture startup/lifecycle PASS
+XRAY_RECOVERY: PASS for candidate-only local process/listener cleanup, forced child exit detection, manual restart, occupied-port rejection, cancellation and repeated stop; no current proxy touched
+SING_BOX_RECOVERY: PARTIAL; native invalid-config startup failure and own file/process cleanup PASS; TUN-enabled shutdown/network recovery NOT_TESTED
+PROCESS_CRASH: PASS for candidate Xray forced-exit detection and cleanup; real TUN provider crash NOT_TESTED
+MANAGER_CRASH: PASS for native test-manager normal/forced termination killing its inherited child via Windows Job Object; TUN route/DNS restoration NOT_TESTED
+PORT_CONFLICT: PASS; actual 20808 conflict rejection without touching the existing owner
+ROLLBACK: PARTIAL; source backup, owned-process cleanup and mock reverse-order rollback/retry PASS; real TUN network rollback NOT_TESTED
+WINDOWS_SECURITY: PASS for this run's normal native V2/tests/Xray/sing-box execution and dependency loading; no relevant new 3077/3033 records observed; SAC state remains 1; no bypass/policy modification. Actual TUN driver activation NOT_TESTED.
+NETWORK_UNCHANGED: PASS; route/DNS/adapter/system-proxy snapshots compare equal. No production services, Gateway, Veee, firewall or routes changed.
+REAL_TUN_RECOVERY: NOT_TESTED
+BLOCKERS: Host TUN/privilege/interface-route changes remain unauthorized; child termination is not proof of network restoration. Existing connection migration, power loss and driver-activation behavior still unqualified. Upstream unavailable model uses mocks, not production network failure injection. Persistent orphan temp-config cleanup after manager crash is not automatically enabled.
+OWNER_NEXT_ACTION: Review controlled HOST TUN test plan, then separately authorize only the documented changes during a safe maintenance window. If independent connectivity and exact rollback prerequisites cannot be proven, do not enable TUN.
+
+本轮发现并修复
+1. 管理进程退出时只靠finally不足：引入Windows Job Object KILL_ON_JOB_CLOSE。仅独立MuseProxyRouterV2.exe或测试apphost可加入作业；在启动任何核心前将管理进程加入作业，后代在创建时继承，避免先Start再Assign的竞态。作业句柄不可继承，管理进程保持持有至OS退出，不在运行中主动关闭它。嵌套作业不允许时抛错，不尝试breakaway或绕过。
+2. sing-box旧CloseMainWindow无法可靠关闭控制台：改为只终止持有Process对象的自有核心；清理使用独立有限等待，不因调用者取消而放弃回滚；不按进程名杀进程。此代码尚未用于TUN实例，不能推断网络恢复已通过。
+3. Xray强制退出后的重启竞态已原生复现：进程退出后端点释放尚未完成，立即重启被PortCheck拒绝。保留首次失败receipt，清理增加最多5秒端点释放等待；若未释放，保持RecoveryRequired并告警，不强行清理他人端口。
+4. 保留原始启动异常与清理异常：聚合两者，不用回滚异常覆盖原始故障。清理失败时禁止自动重启，传输保持至TUN清理成功。
+5. 异常取证：RecoveryEvidence记录UTC时间、运行实例ID、组件、阶段、状态、异常类型/HResult、PID/退出码。每文件256KiB轮转、保留1个备份；日志失败仅设置WriteFailed，不影响清理。没有原始stderr、异常Message、Token、配置或通信内容。
+
+实际修改文件
+src/MuseProxyRouterV2.Core/ManagedProcessLifetime.cs（新增Windows原生进程作业生命周期）
+src/MuseProxyRouterV2.Core/RecoveryEvidence.cs（新增有限容量脱敏证据）
+src/MuseProxyRouterV2.Core/XrayIntegration.cs（作业继承、故障证据、端点释放门禁、清理错误保留）
+src/MuseProxyRouterV2.Core/SingBoxProvider.cs（串行操作、启动失败清理、自有进程退出、临时配置撤销）
+src/MuseProxyRouterV2.Core/IntegratedSession.cs（抽象Xray测试接口与双异常保留）
+tests/MuseProxyRouterV2.Tests/RecoveryTests.cs（新增原生生命周期/Mock回滚/日志测试、本地原生恢复入口）
+tests/MuseProxyRouterV2.Tests/Program.cs（测试接线、独立fixture CLI与证据根路径）
+没有修改原版Router、现有代理、桌面快捷方式或AppData有效配置；候选仍未部署。
+
+原生与模拟证据分开
+63项中2项真正启动独立候选测试管理程序和等待子进程；正常退出owner66168/child43644、强制退出owner45948/child32840，均确认子进程终止。本测试没有TUN和网络请求。
+独立原生恢复测试：XrayLocalStart、PortConflictRejected、UnexpectedExitDetected、ManualRestart、CancelledStart、SingBoxInvalidConfigRejected、SingBoxFilesCleaned、OwnedXrayStopped、PortReleased均true，Error=null，TunStarted=false，UpstreamRequestSent=false。
+sing-box只运行故意无效的inbound类型，解析失败发生在网络接管之前；没有运行TUN配置。
+上游不可达、回滚失败、恢复重试、组件组合顺序使用FakeCore/FakeProvider，不主动破坏真实134入口。LocalReady不意味着上游正常或真实应用已代理。
+首次原生失败及修复后结果均保留，不删除失败项、不把历史51/51当作本轮PASS。
+
+安全门禁
+使用正常native EXE与Windows正式Job Object API；这不是DLL加载器或绕过执行审查。没有重命名、注入、驱动安装、应用控制修改。
+Windows Code Integrity本轮观察相关事件列表为空；可执行成功只是当前运行资格，不保证未来版本/签名信誉。依赖ProtectedData经过本轮正常加载，实际TUN/Wintun驱动加载仍未测试。
+本轮只读核验已有wintun.dll的签名/哈希，未加载或安装它；数据保存在recovery-tun-dependency.json。不能将文件存在当作驱动资格PASS。
+
+真实TUN最小变更清单（未执行）
+A. 明确授权当前用户管理程序的提升权限、一个V2专属临时TUN接口及精确列出的路由变更。若组件要求新增驱动安装，停止并另行授权，不自动执行。
+B. 启动顺序：确认独立安全联网/当前会话不受影响，备份当前接口/路由/DNS/代理；确认20808自有核心正常；生成仅四条进程规则且默认DIRECT的配置；只启动一份V2所属sing-box。
+C. 不修改系统代理；DNS/防火墙变更默认禁止。不能确认组件不会隐式改DNS或过滤规则时，测试停止。localhost、私有网段/VM134、核心自身优先排除；检查TUN网段172.31.255.0/30无冲突，必须先独立核验，不能使用已有配置直接假设安全。
+D. 首先使用独立测试进程。记录真实PID、目标连接、Xray自有20808、134上游连接和出口；未匹配对照DIRECT；TCP和UDP/QUIC分别验收。不得重启现有ChatGPT/Codex来制造接管。
+E. 停止顺序：先停止自有TUN核心，确认其专属接口和新增路由撤销、DNS/代理原样，再停止自有Xray。若撤销不完整，保持RecoveryRequired，保留传输和证据，禁止循环重启或自动删除不属于本次实例的路由。
+F. 才能依次做候选Worker故障、候选句柄失效、候选管理进程强制退出，逐步检查网络恢复。不做真实断电，不关闭现有代理。断电/Windows重启后的恢复仍需另行授权。
+
+恢复风险与边界
+Job Object保证进程生命周期，无法保证第三方TUN留下的接口/路由自动清理；异常结束时第三方正常defer可能不执行。不存在本轮已验证的网络独立看门狗，不宣称有此能力。
+管理进程崩溃后日志/无凭据临时JSON可能残留，默认不重用、不自动启动。复核所属路径和实例证据后再清理，不能用目录名或PID单独判断所有权。
+权限失败、日志写入失败、端点释放超时均不能被标为HEALTHY。数据包是否可能回到原始路径仍待真实TUN验证；本轮没有承诺故障后持续隐藏公网IP。
+
+证据文件
+artifacts/recovery-build.txt
+artifacts/recovery-tests.json
+artifacts/recovery-manager-lifetime.json
+artifacts/recovery-native-first-failure.json
+artifacts/recovery-native.json
+artifacts/recovery-ui.json
+artifacts/recovery-network-before.json / recovery-network-after.json / recovery-network-comparison.json
+artifacts/recovery-security.json / recovery-tun-dependency.json
+artifacts/recovery-development-20261013/bin/MuseProxyRouterV2.Tests/release/diagnostics/xray-recovery.jsonl
+artifacts/recovery-native-fixture/sing-box-recovery.jsonl
+artifacts/recovery-sha256.json
+
+回滚
+源码备份artifacts/recovery-backup-20261013-222843（src、tests、Directory.Build.props与SHA清单）。本轮所有候选实例已结束，20808释放；旧窗口PID15576保持运行。
+不部署候选即可保留当前状态。需要撤销源码时，在备份对照下只恢复本轮修改文件，新增文件先归档；保留证据、加密凭据及现有AppData配置，不删除生产文件，不改系统网络。
