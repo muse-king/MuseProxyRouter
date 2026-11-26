@@ -1,0 +1,4 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWPF>true</UseWPF><ApplicationIcon>Assets\BrandV2\MuseProxyRouter.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest><AssemblyName>MuseProxyRouter</AssemblyName></PropertyGroup>
+  <ItemGroup><ProjectReference Include="..\MuseProxyRouter.Core\MuseProxyRouter.Core.csproj" /></ItemGroup>
+<ItemGroup><Resource Include="Assets\BrandV2\*" /></ItemGroup></Project>

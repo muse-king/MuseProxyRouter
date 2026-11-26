@@ -1,7 +1,7 @@
-param([string]$ProjectRoot,[string]$ArtifactDirectory='failure-recovery-development-20261013')
+﻿param([string]$ProjectRoot,[string]$ArtifactDirectory='failure-recovery-development-20261013')
 $ErrorActionPreference='Stop'
-$exe=Join-Path $ProjectRoot ('artifacts/'+$ArtifactDirectory+'/bin/MuseProxyRouterV2.Recovery/release/MuseProxyRouterV2.Recovery.exe')
-$testExe=Join-Path $ProjectRoot ('artifacts/'+$ArtifactDirectory+'/bin/MuseProxyRouterV2.Tests/release/MuseProxyRouterV2.Tests.exe')
+$exe=Join-Path $ProjectRoot ('artifacts/'+$ArtifactDirectory+'/bin/MuseProxyRouter.Recovery/release/MuseProxyRouter.Recovery.exe')
+$testExe=Join-Path $ProjectRoot ('artifacts/'+$ArtifactDirectory+'/bin/MuseProxyRouter.Tests/release/MuseProxyRouter.Tests.exe')
 $results=[Collections.Generic.List[object]]::new()
 foreach($mode in @('Timeout','ProcessExit','WorkerCrash')){
  $name='MuseV2-Simulation-'+[Guid]::NewGuid().ToString('N')
